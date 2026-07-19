@@ -3,6 +3,7 @@ package com.github.rhafaelcosta.commerce.billing.domain.model.invoice;
 import com.github.rhafaelcosta.commerce.billing.domain.model.AbstractAuditableAggregateRoot;
 import com.github.rhafaelcosta.commerce.billing.domain.model.DomainException;
 import com.github.rhafaelcosta.commerce.billing.domain.model.IdGenerator;
+import com.github.rhafaelcosta.commerce.billing.domain.model.invoice.payment.PaymentStatus;
 import jakarta.persistence.*;
 import lombok.*;
 import org.apache.commons.lang3.StringUtils;
@@ -137,6 +138,14 @@ public class Invoice extends AbstractAuditableAggregateRoot<Invoice> {
         PaymentSettings newPaymentSettings = PaymentSettings.brandNew(method, creditCardId);
         newPaymentSettings.setInvoice(this);
         this.setPaymentSettings(newPaymentSettings);
+    }
+
+    public void updatePaymentStatus(PaymentStatus status) {
+        switch (status) {
+            case PAID -> markAsPaid();
+            case FAILED -> cancel("Payment failed");
+            case REFUNDED -> cancel("Payment refunded");
+        }
     }
 
 }

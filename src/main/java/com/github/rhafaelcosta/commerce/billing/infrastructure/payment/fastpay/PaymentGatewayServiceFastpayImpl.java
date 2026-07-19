@@ -1,0 +1,116 @@
+package com.github.rhafaelcosta.commerce.billing.infrastructure.payment.fastpay;
+
+import com.github.rhafaelcosta.commerce.billing.domain.model.creditcard.CreditCard;
+import com.github.rhafaelcosta.commerce.billing.domain.model.creditcard.CreditCardNotFoundException;
+import com.github.rhafaelcosta.commerce.billing.domain.model.creditcard.CreditCardRepository;
+import com.github.rhafaelcosta.commerce.billing.domain.model.invoice.Address;
+import com.github.rhafaelcosta.commerce.billing.domain.model.invoice.Payer;
+import com.github.rhafaelcosta.commerce.billing.domain.model.invoice.payment.Payment;
+import com.github.rhafaelcosta.commerce.billing.domain.model.invoice.payment.PaymentGatewayService;
+import com.github.rhafaelcosta.commerce.billing.domain.model.invoice.payment.PaymentRequest;
+import com.github.rhafaelcosta.commerce.billing.infrastructure.payment.CommercePaymentPropreties;
+import com.github.rhafaelcosta.commerce.billing.presentation.BadGatewayException;
+import com.github.rhafaelcosta.commerce.billing.presentation.GatewayTimeoutException;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.stereotype.Service;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.ResourceAccessException;
+
+import java.util.UUID;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+@ConditionalOnProperty(name = "commerce.integrations.payment.provider", havingValue = "FASTPAY")
+public class PaymentGatewayServiceFastpayImpl implements PaymentGatewayService {
+
+    private final CreditCardRepository creditCardRepository;
+    private final FastpayPaymentAPIClient fastpayPaymentAPIClient;
+    private final CommercePaymentPropreties commercePaymentPropreties;
+
+    @Override
+    public Payment capture(PaymentRequest request) {
+        FastpayPaymentInput input = convertToInput(request);
+        FastpayPaymentModel response;
+
+        try {
+            response = fastpayPaymentAPIClient.capture(input);
+        } catch (ResourceAccessException e) {
+            throw new GatewayTimeoutException("Fastpay API Timeout", e);
+        } catch (HttpClientErrorException e) {
+            throw new BadGatewayException("Fastpay API Bad Gateway", e);
+        }
+
+        return convertToPayment(response);
+    }
+
+    @Override
+    public Payment findByCode(String gatewayCode) {
+        FastpayPaymentModel response;
+        try {
+            response = fastpayPaymentAPIClient.findById(gatewayCode);
+        } catch (ResourceAccessException e) {
+            throw new GatewayTimeoutException("Fastpay API Timeout", e);
+        } catch (HttpClientErrorException e) {
+            throw new BadGatewayException("Fastpay API Bad Gateway", e);
+        }
+
+        return convertToPayment(response);
+    }
+
+    private FastpayPaymentInput convertToInput(PaymentRequest request) {
+        Payer payer = request.getPayer();
+        Address address = payer.getAddress();
+
+        var builder = FastpayPaymentInput.builder()
+                .totalAmount(request.getAmount())
+                .referenceCode(request.getInvoiceId().toString())
+                .fullName(payer.getFullName())
+                .document(payer.getDocument())
+                .phone(payer.getPhone())
+                .zipCode(address.getZipCode())
+                .addressLine1(address.getStreet() + ", " + address.getNumber())
+                .addressLine2(address.getComplement())
+                .replyToUrl(commercePaymentPropreties.getFastpay().getWebhookUrl());
+
+        switch (request.getMethod()) {
+            case CREDIT_CARD -> {
+                builder.method(FastpayPaymentMethod.CREDIT.name());
+                CreditCard creditCard = creditCardRepository.findById(request.getCreditCardId())
+                        .orElseThrow(CreditCardNotFoundException::new);
+                builder.creditCardId(creditCard.getGatewayCode());
+            }
+            case GATEWAY_BALANCE -> builder.method(FastpayPaymentMethod.GATEWAY_BALANCE.name());
+        }
+
+        return builder.build();
+    }
+
+    private Payment convertToPayment(FastpayPaymentModel response) {
+        var builder = Payment.builder()
+                .gatewayCode(response.getId())
+                .invoiceId(UUID.fromString(response.getReferenceCode()));
+
+        FastpayPaymentMethod fastpayPaymentMethod;
+
+        try {
+            fastpayPaymentMethod = FastpayPaymentMethod.valueOf(response.getMethod());
+        } catch (Exception _) {
+            throw new IllegalArgumentException("Unknown payment method: " + response.getMethod());
+        }
+
+        FastpayPaymentStatus fastpayPaymentStatus;
+        try {
+            fastpayPaymentStatus = FastpayPaymentStatus.valueOf(response.getStatus());
+        } catch (Exception _) {
+            throw new IllegalArgumentException("Unknown payment status: " + response.getStatus());
+        }
+
+        builder.method(FastpayEnumConverter.convert(fastpayPaymentMethod));
+        builder.status(FastpayEnumConverter.convert(fastpayPaymentStatus));
+
+        return builder.build();
+    }
+}

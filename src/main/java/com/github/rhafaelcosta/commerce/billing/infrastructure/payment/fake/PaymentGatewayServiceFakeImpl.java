@@ -1,15 +1,17 @@
-package com.github.rhafaelcosta.commerce.billing.infrastructure.payment;
+package com.github.rhafaelcosta.commerce.billing.infrastructure.payment.fake;
 
 import com.github.rhafaelcosta.commerce.billing.domain.model.invoice.PaymentMethod;
 import com.github.rhafaelcosta.commerce.billing.domain.model.invoice.payment.Payment;
 import com.github.rhafaelcosta.commerce.billing.domain.model.invoice.payment.PaymentGatewayService;
 import com.github.rhafaelcosta.commerce.billing.domain.model.invoice.payment.PaymentRequest;
 import com.github.rhafaelcosta.commerce.billing.domain.model.invoice.payment.PaymentStatus;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 
 import java.util.UUID;
 
 @Service
+@ConditionalOnProperty(name = "commerce.integrations.payment.provider", havingValue = "FAKE")
 public class PaymentGatewayServiceFakeImpl implements PaymentGatewayService {
 
     @Override
