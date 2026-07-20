@@ -1,0 +1,19 @@
+spring:
+
+    datasource:
+        url: jdbc:postgresql://commerce-postgres:5432/billing
+
+    jpa:
+        show-sql: true
+
+    flyway:
+        locations: classpath:db/migration
+        user: postgres
+        password: postgres
+        url: jdbc:postgresql://commerce-postgres:5432/billing
+
+commerce:
+    integrations:
+        payment:
+            fastpay:
+                hostname: http://fastpay:9995
