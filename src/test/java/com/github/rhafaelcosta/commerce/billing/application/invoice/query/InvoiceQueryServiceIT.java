@@ -1,5 +1,6 @@
 package com.github.rhafaelcosta.commerce.billing.application.invoice.query;
 
+import com.github.rhafaelcosta.commerce.billing.application.invoice.AbstractApplicationIT;
 import com.github.rhafaelcosta.commerce.billing.domain.model.invoice.Invoice;
 import com.github.rhafaelcosta.commerce.billing.domain.model.invoice.InvoiceRepository;
 import com.github.rhafaelcosta.commerce.billing.domain.model.invoice.InvoiceTestDataBuilder;
@@ -7,12 +8,8 @@ import com.github.rhafaelcosta.commerce.billing.domain.model.invoice.PaymentMeth
 import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.transaction.annotation.Transactional;
 
-@Transactional
-@SpringBootTest
-class InvoiceQueryServiceIT {
+class InvoiceQueryServiceIT extends AbstractApplicationIT {
 
     @Autowired
     private InvoiceRepository invoiceRepository;

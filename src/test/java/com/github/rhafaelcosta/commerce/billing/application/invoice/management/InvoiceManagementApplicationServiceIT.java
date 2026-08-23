@@ -1,5 +1,6 @@
 package com.github.rhafaelcosta.commerce.billing.application.invoice.management;
 
+import com.github.rhafaelcosta.commerce.billing.application.invoice.AbstractApplicationIT;
 import com.github.rhafaelcosta.commerce.billing.domain.model.creditcard.CreditCard;
 import com.github.rhafaelcosta.commerce.billing.domain.model.creditcard.CreditCardRepository;
 import com.github.rhafaelcosta.commerce.billing.domain.model.creditcard.CreditCardTestDataBuilder;
@@ -13,18 +14,16 @@ import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
-@SpringBootTest
-@Transactional
-class InvoiceManagementApplicationServiceIT {
+class InvoiceManagementApplicationServiceIT extends AbstractApplicationIT {
 
     @Autowired
     private InvoiceRepository invoiceRepository;
@@ -76,8 +75,8 @@ class InvoiceManagementApplicationServiceIT {
         Assertions.assertThat(invoice.getCreatedAt()).isNotNull();
         Assertions.assertThat(invoice.getCreatedByUserId()).isNotNull();
 
-        Mockito.verify(invoicingService).issue(any(), any(), any(), any());
-        Mockito.verify(invoiceEventListener).listen(Mockito.any(InvoiceIssuedEvent.class));
+        verify(invoicingService).issue(any(), any(), any(), any());
+        verify(invoiceEventListener).listen(Mockito.any(InvoiceIssuedEvent.class));
     }
 
     @Test
@@ -101,7 +100,7 @@ class InvoiceManagementApplicationServiceIT {
         Assertions.assertThat(invoice.getStatus()).isEqualTo(InvoiceStatus.UNPAID);
         Assertions.assertThat(invoice.getOrderId()).isEqualTo(input.getOrderId());
 
-        Mockito.verify(invoicingService).issue(any(), any(), any(), any());
+        verify(invoicingService).issue(any(), any(), any(), any());
     }
 
     @Test
@@ -116,7 +115,7 @@ class InvoiceManagementApplicationServiceIT {
                 .method(invoice.getPaymentSettings().getMethod())
                 .status(PaymentStatus.PAID)
                 .build();
-        Mockito.when(paymentGatewayService.capture(Mockito.any(PaymentRequest.class))).thenReturn(payment);
+        when(paymentGatewayService.capture(Mockito.any(PaymentRequest.class))).thenReturn(payment);
 
         applicationService.processPayment(invoice.getId());
 
@@ -124,9 +123,9 @@ class InvoiceManagementApplicationServiceIT {
 
         Assertions.assertThat(paidInvoice.isPaid()).isTrue();
 
-        Mockito.verify(paymentGatewayService).capture(Mockito.any(PaymentRequest.class));
-        Mockito.verify(invoicingService).assignPayment(Mockito.any(Invoice.class), Mockito.any(Payment.class));
-        Mockito.verify(invoiceEventListener).listen(Mockito.any(InvoicePaidEvent.class));
+        verify(paymentGatewayService).capture(Mockito.any(PaymentRequest.class));
+        verify(invoicingService).assignPayment(Mockito.any(Invoice.class), Mockito.any(Payment.class));
+        verify(invoiceEventListener).listen(Mockito.any(InvoicePaidEvent.class));
     }
 
     @Test
@@ -142,7 +141,7 @@ class InvoiceManagementApplicationServiceIT {
                 .status(PaymentStatus.FAILED)
                 .build();
 
-        Mockito.when(paymentGatewayService.capture(Mockito.any(PaymentRequest.class))).thenReturn(payment);
+        when(paymentGatewayService.capture(Mockito.any(PaymentRequest.class))).thenReturn(payment);
 
         applicationService.processPayment(invoice.getId());
 
@@ -150,10 +149,10 @@ class InvoiceManagementApplicationServiceIT {
 
         Assertions.assertThat(paidInvoice.isCanceled()).isTrue();
 
-        Mockito.verify(paymentGatewayService).capture(Mockito.any(PaymentRequest.class));
-        Mockito.verify(invoicingService).assignPayment(Mockito.any(Invoice.class), Mockito.any(Payment.class));
+        verify(paymentGatewayService).capture(Mockito.any(PaymentRequest.class));
+        verify(invoicingService).assignPayment(Mockito.any(Invoice.class), Mockito.any(Payment.class));
 
-        Mockito.verify(invoiceEventListener).listen(Mockito.any(InvoiceCanceledEvent.class));
+        verify(invoiceEventListener).listen(Mockito.any(InvoiceCanceledEvent.class));
     }
 
 }
